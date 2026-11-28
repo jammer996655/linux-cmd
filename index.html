@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Linux Command Finder</title>
+<meta name="description" content="Type what you want to do, get the Linux command. Works offline.">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Linux Cmd">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c2230; --line: #2a3140;
+    --text: #e6edf3; --dim: #8b949e; --green: #39d353; --amber: #e3b341;
+    --red: #f85149; --blue: #79c0ff;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, system-ui, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: rgba(13,17,23,.94);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    padding: calc(env(safe-area-inset-top) + 12px) 16px 10px; border-bottom: 1px solid var(--line); }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  h1 { font: 700 18px var(--mono); margin: 0; color: var(--green); letter-spacing: -.3px; }
+  h1 span { color: var(--dim); font-weight: 400; }
+  #status { font: 12px var(--mono); color: var(--dim); }
+  #status.ok { color: var(--green); }
+  .search { position: relative; }
+  .search::before { content: "$"; position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    font: 700 18px var(--mono); color: var(--green); }
+  #q { width: 100%; padding: 13px 40px 13px 34px; font: 17px var(--mono); color: var(--text);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; outline: none;
+    -webkit-appearance: none; appearance: none; }
+  #q:focus { border-color: var(--green); }
+  #q::-webkit-search-cancel-button, #q::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+  #q::placeholder { color: #5c6470; }
+  #clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0;
+    background: none; color: var(--dim); font-size: 22px; padding: 6px 10px; display: none; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 1px solid var(--line); background: var(--panel); color: var(--dim);
+    border-radius: 999px; padding: 6px 12px; font: 13px var(--mono); }
+  .chip.on { background: var(--green); border-color: var(--green); color: #0d1117; font-weight: 700; }
+  main { padding: 12px 16px calc(env(safe-area-inset-bottom) + 24px); max-width: 760px; margin: 0 auto; }
+  #count { color: var(--dim); font: 12px var(--mono); margin: 2px 2px 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px; margin-bottom: 12px; }
+  .task { font-weight: 600; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; }
+  .cat { margin-left: auto; flex: none; font: 11px var(--mono); color: var(--dim); }
+  .cmd { display: flex; align-items: stretch; background: #0a0d12; border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden; }
+  .cmd code { flex: 1; padding: 11px 12px; font: 15px/1.4 var(--mono); color: var(--green);
+    white-space: pre-wrap; word-break: break-word; }
+  .ph { color: var(--amber); }
+  .copy { flex: none; border: 0; border-left: 1px solid var(--line); background: var(--panel2);
+    color: var(--text); font: 600 13px var(--mono); padding: 0 14px; min-width: 70px; }
+  .copy.done { color: var(--green); }
+  .why { color: #c9d1d9; font-size: 14.5px; margin: 10px 2px 0; }
+  .why code { font: 13.5px var(--mono); color: var(--blue); background: #0a0d12; padding: 1px 5px; border-radius: 5px; }
+  .warn { display: inline-block; margin-top: 8px; font: 12px var(--mono); color: var(--red);
+    border: 1px solid rgba(248,81,73,.45); border-radius: 6px; padding: 2px 7px; }
+  .empty { text-align: center; color: var(--dim); padding: 40px 10px; }
+  .empty b { color: var(--text); }
+  footer { color: #5c6470; font-size: 12px; text-align: center; margin-top: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>linux<span>://</span>cmd</h1>
+    <div id="status">checking…</div>
+  </div>
+  <div class="search">
+    <input id="q" type="search" placeholder="what do you want to do?" autocomplete="off"
+      autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    <button id="clear" aria-label="Clear">×</button>
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+
+<main>
+  <div id="count"></div>
+  <div id="results"></div>
+  <footer>Placeholders like <span class="ph">&lt;file&gt;</span> are for you to replace. Tap Copy, then paste in your terminal.</footer>
+</main>
+
+<script>
+/* ---------------------------------------------------------------
+   COMMAND DATABASE
+   Each entry: [category, task, command, explanation, extra search words, dangerous?]
+   To add your own, copy a line and edit it.
+---------------------------------------------------------------- */
+const DATA = [
+// FILES
+['Files','List files in a folder','ls -la','Shows every file, including hidden ones (names starting with a dot), with permissions, owner, size and date. Plain `ls` shows names only.','list show see contents dir hidden all'],
+['Files','Show which folder I am in','pwd','Prints the full path of your current folder ("print working directory").','where current location path directory'],
+['Files','Go into a folder','cd <folder>','Moves you into a folder. `cd ..` goes up one level, `cd ~` goes to your home folder, `cd -` goes back to the previous one.','change open enter navigate go directory'],
+['Files','Create a folder','mkdir -p <folder>','Makes a new folder. `-p` also creates any missing parent folders, e.g. `mkdir -p a/b/c`.','make new directory'],
+['Files','Create an empty file','touch <file>','Creates the file if it does not exist; if it does, just updates its timestamp.','new make blank'],
+['Files','Copy a file','cp <source> <destination>','Copies a file. Add `-i` to be asked before overwriting an existing file.','duplicate'],
+['Files','Copy a folder and everything in it','cp -r <source_folder> <destination>','`-r` (recursive) copies the folder, its sub-folders and all files.','duplicate directory recursive'],
+['Files','Move or rename a file or folder','mv <old_name> <new_name>','Moves a file or folder. If you keep it in the same place with a new name, it is renamed.','rename relocate'],
+['Files','Delete a file','rm <file>','Deletes the file permanently. There is no recycle bin. Use `rm -i` to be asked first.','remove erase'],
+['Files','Delete a folder and everything in it','rm -r <folder>','Deletes the folder and all its contents permanently. Check the path twice; `rm -rf` does it without asking and is how people wipe systems by mistake.','remove erase directory recursive',1],
+['Files','Delete an empty folder','rmdir <folder>','Only works if the folder is empty, so it is a safe way to remove folders.','remove directory'],
+['Files','Show the contents of a file','cat <file>','Prints the whole file to the screen. Good for short files.','read view print display open'],
+['Files','Read a long file page by page','less <file>','Space = next page, b = back, / then a word = search, q = quit.','scroll view read page'],
+['Files','Show the first lines of a file','head -n 20 <file>','Shows the first 20 lines. Change the number as needed.','top beginning start'],
+['Files','Show the last lines of a file','tail -n 20 <file>','Shows the last 20 lines. Handy for log files.','end bottom'],
+['Files','Watch a log file live','tail -f <file>','Keeps showing new lines as they are written. Press Ctrl+C to stop.','follow log realtime live monitor'],
+['Files','Create a shortcut (symbolic link)','ln -s <target> <link_name>','Makes a link that points to another file or folder, like a desktop shortcut.','link symlink alias'],
+['Files','Show folders as a tree','tree -L 2','Shows the folder structure 2 levels deep. Install it first if missing: `sudo apt install tree`.','structure hierarchy'],
+['Files','Find out what type a file is','file <file>','Tells you whether something is text, an image, a program, a zip, etc., regardless of its name.','kind format identify'],
+['Files','Edit a file in the terminal','nano <file>','A simple text editor. Ctrl+O saves, Ctrl+X exits.','edit change write modify editor'],
+// SEARCH
+['Search','Find a file by name','find . -iname "*<name>*"','Searches the current folder and everything below it. `-iname` ignores upper/lower case. Replace `.` with `/` to search the whole system.','search locate where look'],
+['Search','Find all files with an extension','find . -type f -name "*.<ext>"','For example `find . -type f -name "*.pdf"` lists every PDF below the current folder.','extension type pdf txt jpg'],
+['Search','Find large files','find / -type f -size +100M 2>/dev/null','Lists files bigger than 100 MB across the system. `2>/dev/null` hides "permission denied" noise.','big biggest huge size space'],
+['Search','Find files changed recently','find . -type f -mtime -1','Files modified in the last day. Use `-mmin -30` for the last 30 minutes.','modified recent today changed new'],
+['Search','Search for text inside files','grep -rn "<text>" <folder>','`-r` searches all files in the folder, `-n` shows line numbers. Add `-i` to ignore case.','find word string contains look inside'],
+['Search','Search for text in one file','grep -i "<text>" <file>','Shows matching lines, ignoring upper/lower case.','find word string contains line'],
+['Search','Count lines that contain some text','grep -c "<text>" <file>','Prints how many lines match instead of the lines themselves.','count number how many'],
+['Search','Find the path of a program','which <command>','Shows the path of the program that runs when you type that command.','where path location program installed'],
+// PERMISSIONS
+['Permissions','Make a script runnable','chmod +x <file>','Gives the file permission to be executed. Then run it with `./<file>`.','execute run permission script executable'],
+['Permissions','Set permissions with numbers','chmod 755 <file>','Owner can read/write/run (7), everyone else can read/run (5). Use `644` for ordinary files: owner read/write, others read.','permission access rights rwx'],
+['Permissions','See a file\'s permissions','ls -l <file>','The first column, like `-rwxr-xr-x`, shows read/write/execute for owner, group and others.','permission check view rights'],
+['Permissions','Change who owns a file','sudo chown <user>:<group> <file>','Makes another user the owner. Add `-R` to do a whole folder.','owner ownership'],
+['Permissions','Run a command as administrator','sudo <command>','Runs one command with root (admin) rights. You will be asked for your password.','admin root superuser elevated'],
+['Permissions','Re-run the last command as administrator','sudo !!','`!!` means "the previous command". Useful after a "permission denied" error.','again repeat previous denied'],
+['Permissions','Become the root user','sudo -i','Opens a root shell. Type `exit` to go back. Be careful: everything you run is as admin.','admin root superuser switch'],
+// PROCESSES
+['Processes','See what is running (task manager)','top','Live list of processes sorted by CPU use. q quits. `htop` is nicer: `sudo apt install htop`.','task manager cpu running monitor usage htop'],
+['Processes','List all running processes','ps aux','Shows every process with its user, PID (process ID), CPU and memory use.','list running programs pid'],
+['Processes','Find a running program by name','pgrep -a <name>','Shows the PID and full command of matching processes.','process pid search running'],
+['Processes','Stop a process by its ID','kill <PID>','Asks the process to close. If it ignores you, force it with `kill -9 <PID>`.','stop end terminate close kill force quit'],
+['Processes','Stop a process by name','pkill <name>','Closes every process whose name matches.','stop end terminate close kill quit'],
+['Processes','Run a command in the background','<command> &','The `&` gives you the terminal back while it runs. `jobs` lists them, `fg` brings one back.','background parallel'],
+['Processes','Keep a command running after logging out','nohup <command> > out.log 2>&1 &','Keeps running after you close SSH. Output goes to out.log. `tmux` or `screen` are good alternatives.','background logout ssh persist keep running'],
+['Processes','Repeat a command every few seconds','watch -n 2 <command>','Re-runs the command every 2 seconds and shows the output full screen. Ctrl+C stops.','repeat refresh monitor interval'],
+['Processes','Schedule a task (cron)','crontab -e','Opens your schedule. A line like `0 7 * * * /home/pi/script.sh` runs the script at 7:00 every day.','schedule timer automatic daily cron job'],
+// SERVICES
+['Services','Check if a service is running','systemctl status <service>','Shows whether it is active, plus its latest log lines. q to quit.','service daemon status check running'],
+['Services','Start, stop or restart a service','sudo systemctl restart <service>','Swap `restart` for `start` or `stop`.','service start stop restart daemon'],
+['Services','Start a service automatically at boot','sudo systemctl enable --now <service>','`enable` makes it start at boot, `--now` also starts it right away. `disable` reverses it.','boot startup autostart service'],
+['Services','Read a service\'s logs','journalctl -u <service> -f','Shows the service\'s log and follows new lines. Drop `-f` to just read.','log logs service error'],
+// DISK
+['Disk','Check free disk space','df -h','Shows used and free space on every drive in human-readable sizes (GB, MB).','disk space free storage full'],
+['Disk','See how big a folder is','du -sh <folder>','Total size of a folder and everything inside it.','size folder directory space'],
+['Disk','Find which folders use the most space','du -h --max-depth=1 | sort -hr | head','Lists the biggest folders inside the current one, largest first.','big biggest largest space size usage'],
+['Disk','List drives and USB sticks','lsblk','Shows disks and partitions such as `sda1` and where they are mounted.','drives usb disk partition sd card'],
+['Disk','Mount a drive','sudo mount /dev/<sda1> /mnt','Makes the drive\'s files available in /mnt. Find the name with `lsblk` first.','usb drive attach mount'],
+['Disk','Safely unmount a drive','sudo umount /mnt','Do this before unplugging a USB drive so no data is lost.','eject unmount usb remove'],
+// SYSTEM
+['System','Check memory (RAM) usage','free -h','Shows total, used and available RAM.','memory ram usage'],
+['System','Show system and kernel info','uname -a','Prints the kernel version, machine name and architecture.','kernel version info architecture'],
+['System','Show which Linux version I have','cat /etc/os-release','Shows the distribution name and version, e.g. Debian 12 or Ubuntu 24.04.','os version distro release'],
+['System','Show CPU details','lscpu','Model, number of cores and architecture of the processor.','cpu processor cores'],
+['System','How long since the last reboot','uptime','Also shows the system load averages.','uptime running load'],
+['System','Raspberry Pi temperature','vcgencmd measure_temp','Raspberry Pi only. Over about 80°C the Pi slows itself down.','pi raspberry temp heat temperature'],
+['System','Restart the computer','sudo reboot','Restarts immediately.','reboot restart'],
+['System','Shut down the computer','sudo shutdown now','Use `sudo shutdown -h +10` to shut down in 10 minutes.','shutdown power off turn off halt'],
+['System','Show commands I typed before','history','Lists recent commands. Run one again with `!<number>`. Ctrl+R searches your history.','previous past history recent'],
+['System','Clear the terminal screen','clear','Or press Ctrl+L.','clean screen'],
+['System','Read the manual for a command','man <command>','Full documentation. / searches, q quits.','help manual documentation docs'],
+['System','Quick help for a command','<command> --help','Shorter than the manual; lists the options.','help options usage'],
+['System','Show the date and time','date','Use `timedatectl` to see or change the time zone.','time date clock'],
+['System','Make a shortcut for a long command','alias ll=\'ls -la\'','Now `ll` runs `ls -la`. Add the line to `~/.bashrc` to keep it after restarting.','alias shortcut'],
+['System','Set an environment variable','export <NAME>=<value>','Lasts for this terminal session. Add it to `~/.bashrc` to make it permanent.','variable environment env path'],
+// USERS
+['Users','Show which user I am','whoami','Prints your username.','user me current username'],
+['Users','Create a new user','sudo adduser <username>','Creates the user and their home folder and asks you to set a password.','add new user account create'],
+['Users','Change my password','passwd','Use `sudo passwd <username>` to change someone else\'s.','password change'],
+['Users','Add a user to a group','sudo usermod -aG <group> <username>','`-aG` adds without removing other groups. They must log out and in again.','group add permission'],
+['Users','Show who is logged in','who','Lists users currently logged in, including over SSH.','logged in users sessions'],
+// NETWORK
+['Network','Show my IP address','ip a','Your address is next to `inet` on `eth0` (cable) or `wlan0` (Wi-Fi). Quick version: `hostname -I`.','ip address network my local'],
+['Network','Test if a host is reachable','ping -c 4 <host>','Sends 4 test packets. Works with names (google.com) or IPs.','test connection internet online reachable'],
+['Network','Download a file from the internet','wget <url>','Saves the file in the current folder. `curl -O <url>` does the same.','download fetch get save'],
+['Network','See a website\'s response headers','curl -I <url>','Shows the status code (200, 404…) and server headers without downloading the page.','http headers website status check'],
+['Network','See which ports are open','sudo ss -tulpn','Lists listening ports and which program owns each one.','ports listening open services netstat'],
+['Network','Connect to another computer (SSH)','ssh <user>@<host>','Opens a terminal on the remote machine, e.g. `ssh pi@192.168.1.20`.','ssh remote connect login server'],
+['Network','Copy a file to another computer','scp <file> <user>@<host>:<path>','Copies over SSH. Swap the two sides to copy from the remote machine to yours.','copy transfer send remote ssh'],
+['Network','Sync a folder (only copy changes)','rsync -avh <source>/ <destination>','Copies only what changed; great for backups. Works over SSH: `user@host:/path`.','backup sync mirror copy'],
+['Network','Look up a domain\'s IP (DNS)','dig <domain>','Shows the DNS records. `nslookup <domain>` is a simpler alternative.','dns lookup domain resolve'],
+['Network','Trace the route to a host','traceroute <host>','Shows each hop between you and the destination. Install with `sudo apt install traceroute`.','route hops path network'],
+['Network','Show the default gateway (router)','ip route','The line starting `default via` shows your router\'s IP.','router gateway route'],
+['Network','Find devices on my network','nmap -sn 192.168.1.0/24','Lists devices that respond on your home network. Only scan networks you own or have permission to test.','scan devices network discover hosts nmap'],
+['Network','Scan open ports on a device','nmap <ip>','Checks the most common 1000 ports. Only scan devices you own or have written permission to test.','scan ports nmap security'],
+// ARCHIVES
+['Archives','Compress a folder (.tar.gz)','tar -czvf <archive>.tar.gz <folder>','c = create, z = gzip, v = show progress, f = file name.','compress archive zip tar pack'],
+['Archives','Extract a .tar.gz file','tar -xzvf <archive>.tar.gz','x = extract. Add `-C <folder>` to extract somewhere else.','extract unzip decompress untar unpack'],
+['Archives','Create a .zip file','zip -r <archive>.zip <folder>','`-r` includes everything inside the folder.','compress zip archive pack'],
+['Archives','Extract a .zip file','unzip <archive>.zip','Add `-d <folder>` to extract into a specific folder.','extract unzip decompress unpack'],
+// TEXT
+['Text','Count lines, words or characters','wc -l <file>','`-l` lines, `-w` words, `-c` bytes.','count lines words number'],
+['Text','Sort lines in a file','sort <file>','`-r` reverses, `-n` sorts numbers properly.','sort order alphabetical'],
+['Text','Remove duplicate lines','sort <file> | uniq','`uniq -c` also counts how many times each line appears.','duplicates unique dedupe'],
+['Text','Find and replace text in a file','sed -i \'s/<old>/<new>/g\' <file>','Replaces every match in the file. Drop `-i` first to preview without changing the file.','replace substitute change edit'],
+['Text','Show one column of text','awk \'{print $1}\' <file>','Prints the first column. `$2` for the second, and so on.','column field cut'],
+['Text','Save a command\'s output to a file','<command> > <file>','`>` overwrites the file; `>>` adds to the end instead.','save output redirect write file'],
+['Text','Send one command\'s output to another','<command1> | <command2>','The pipe `|` chains commands, e.g. `ps aux | grep python`.','pipe chain combine'],
+['Text','Compare two files','diff <file1> <file2>','Shows lines that differ. `diff -y` puts them side by side.','compare difference changes'],
+// PACKAGES
+['Packages','Update all software','sudo apt update && sudo apt upgrade -y','`update` refreshes the list of available versions; `upgrade` installs them.','update upgrade software patch'],
+['Packages','Install a program','sudo apt install <package>','Example: `sudo apt install htop`.','install add program software app'],
+['Packages','Uninstall a program','sudo apt remove <package>','Use `purge` instead of `remove` to delete its settings too.','uninstall remove delete program'],
+['Packages','Search for a program to install','apt search <name>','Lists matching packages with a short description.','search find package available'],
+['Packages','List installed programs','apt list --installed','Add `| grep <name>` to check one program.','installed list programs packages'],
+['Packages','Set up a Python virtual environment','python3 -m venv venv && source venv/bin/activate','Keeps Python packages for one project separate. Then `pip install <package>` works safely.','python pip venv virtual environment'],
+];
+
+/* ---------------- SYNONYMS (words that mean the same thing) ---------------- */
+const SYN = [
+  ['delete','remove','erase','rm','del','wipe','destroy','trash'],
+  ['folder','directory','dir','folders','directories'],
+  ['file','files','document','documents'],
+  ['copy','duplicate','cp','clone'],
+  ['move','mv','relocate'],
+  ['rename','name'],
+  ['find','search','locate','look','where','lookup'],
+  ['big','large','biggest','largest','huge','size','space'],
+  ['process','processes','program','programs','task','app','application'],
+  ['kill','stop','end','terminate','close','quit'],
+  ['start','run','launch','execute','begin'],
+  ['show','list','display','view','see','print','check','get'],
+  ['create','make','new','add'],
+  ['compress','zip','archive','pack','tar'],
+  ['extract','unzip','decompress','uncompress','unpack','untar','unarchive'],
+  ['memory','ram'],
+  ['disk','drive','storage','hdd','ssd','usb'],
+  ['network','internet','wifi','online','connection'],
+  ['ip','address'],
+  ['user','users','account','username'],
+  ['text','word','words','string'],
+  ['restart','reboot'],
+  ['shutdown','poweroff','off','halt'],
+  ['download','fetch','wget','curl'],
+  ['install','setup'],
+  ['uninstall','remove'],
+  ['update','upgrade','updates'],
+  ['permission','permissions','access','rights','chmod'],
+  ['admin','root','sudo','superuser'],
+  ['edit','change','modify','write'],
+  ['log','logs'],
+  ['port','ports'],
+  ['remote','ssh','server'],
+  ['read','open','view'],
+  ['scan','nmap'],
+  ['temperature','temp','heat','hot'],
+];
+const STOP = new Set('how do i to a an the my in of on for can what is me which with from it this that all please want like using use into by at be i\'m im you your'.split(' '));
+
+/* ---------------- SEARCH ENGINE (runs fully on the phone) ---------------- */
+const synMap = {};
+SYN.forEach(g => g.forEach(w => { (synMap[w] ||= new Set()); g.forEach(x => synMap[w].add(x)); }));
+const words = s => s.toLowerCase().replace(/[^a-z0-9.+\-_ ]+/g, ' ').split(/\s+/).filter(Boolean);
+const stem = w => w.length > 4 ? w.replace(/(ing|ed|es|s)$/,'') : w;
+
+const INDEX = DATA.map(([cat, task, cmd, why, kw, danger], i) => ({
+  i, cat, task, cmd, why, danger: !!danger,
+  f: [
+    { w: new Set(words(task).map(stem)), weight: 3 },
+    { w: new Set(words(kw || '').map(stem)), weight: 2 },
+    { w: new Set(words(cmd.replace(/<[^>]*>/g,' ')).map(stem)), weight: 2 },
+    { w: new Set(words(cat).map(stem)), weight: 1 },
+    { w: new Set(words(why).map(stem)), weight: 0.4 },
+  ]
+}));
+
+function editDist1(a, b) { // true if a and b differ by at most one edit
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++;
+    else if (a[i+1] === b[j] && a[i] === b[j+1]) { i += 2; j += 2; } else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+function termScore(variants, set) {
+  let best = 0;
+  for (const v of variants) {
+    if (set.has(v)) return 1;
+    for (const w of set) {
+      if (v.length >= 3 && w.startsWith(v)) best = Math.max(best, 0.8);
+      else if (v.length >= 4 && w.length >= 4 && editDist1(v, w)) best = Math.max(best, 0.6);
+    }
+  }
+  return best;
+}
+
+function search(q, cat) {
+  const pool = INDEX.filter(e => !cat || e.cat === cat);
+  let terms = words(q).filter(w => !STOP.has(w));
+  if (!terms.length) return pool;
+  const groups = terms.map(t => {
+    const s = stem(t), v = new Set([t, s]);
+    (synMap[t] || synMap[s] || []).forEach(x => { v.add(x); v.add(stem(x)); });
+    return [...v];
+  });
+  const out = [];
+  for (const e of pool) {
+    let score = 0, hit = 0;
+    for (const g of groups) {
+      let best = 0;
+      for (const f of e.f) best = Math.max(best, termScore(g, f.w) * f.weight);
+      if (best > 0) hit++;
+      score += best;
+    }
+    if (!hit) continue;
+    score *= (hit / groups.length) ** 2;               // reward matching every word
+    if (e.cmd.toLowerCase().startsWith(q.trim().toLowerCase())) score += 3; // typed a command name
+    out.push([score, e]);
+  }
+  return out.sort((a, b) => b[0] - a[0]).filter(([s], _, arr) => s >= arr[0][0] * 0.25).slice(0, 30).map(x => x[1]);
+}
+
+/* ---------------- UI ---------------- */
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const fmtCmd = c => esc(c).replace(/&lt;([^&]+?)&gt;/g, '<span class="ph">&lt;$1&gt;</span>');
+const fmtWhy = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+const CATS = ['All', ...new Set(DATA.map(d => d[0]))];
+let cat = '';
+
+$('chips').innerHTML = CATS.map(c => `<button class="chip${c==='All'?' on':''}" data-c="${c}">${c}</button>`).join('');
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+  cat = b.dataset.c === 'All' ? '' : b.dataset.c;
+  render();
+});
+
+function render() {
+  const q = $('q').value;
+  $('clear').style.display = q ? 'block' : 'none';
+  const res = search(q, cat);
+  $('count').textContent = q.trim()
+    ? `${res.length} match${res.length === 1 ? '' : 'es'}`
+    : `${res.length} commands${cat ? ' in ' + cat : ''} · type to search`;
+  $('results').innerHTML = res.length ? res.map(e => `
+    <div class="card">
+      <p class="task">${esc(e.task)}<span class="cat">${e.cat}</span></p>
+      <div class="cmd"><code>${fmtCmd(e.cmd)}</code><button class="copy" data-i="${e.i}">Copy</button></div>
+      <p class="why">${fmtWhy(e.why)}</p>
+      ${e.danger ? '<span class="warn">⚠ permanent — double-check first</span>' : ''}
+    </div>`).join('')
+    : `<div class="empty">No match for <b>${esc(q)}</b>.<br>Try simpler words, like “delete folder” or “disk space”.</div>`;
+}
+
+$('results').addEventListener('click', async e => {
+  const b = e.target.closest('.copy'); if (!b) return;
+  const text = DATA[b.dataset.i][2];
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t);
+          t.select(); document.execCommand('copy'); t.remove(); }
+  b.textContent = 'Copied'; b.classList.add('done');
+  setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 1400);
+});
+
+let timer;
+$('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 60); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('q').blur(); });
+$('clear').addEventListener('click', () => { $('q').value = ''; render(); $('q').focus(); });
+render();
+
+/* ---------------- OFFLINE SUPPORT ---------------- */
+const status = $('status');
+function setStatus() {
+  if (!('serviceWorker' in navigator)) { status.textContent = 'offline mode unsupported'; return; }
+  navigator.serviceWorker.ready.then(() => {
+    status.textContent = navigator.onLine ? '● offline-ready' : '● offline';
+    status.className = 'ok';
+  });
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => { status.textContent = 'needs https'; });
+}
+window.addEventListener('online', setStatus);
+window.addEventListener('offline', setStatus);
+setStatus();
+</script>
+</body>
+</html>

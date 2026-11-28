@@ -1,0 +1,13 @@
+{
+  "name": "Linux Command Finder",
+  "short_name": "Linux Cmd",
+  "description": "Type what you want to do, get the Linux command. Works offline.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
